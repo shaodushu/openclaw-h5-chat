@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebSocket Test</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+    #messages { border: 1px solid #ccc; padding: 10px; min-height: 300px; max-height: 400px; overflow-y: auto; background: #f5f5f5; }
+    .info { color: #333; }
+    .sent { color: #0066cc; }
+    .received { color: #008800; }
+    .error { color: #cc0000; }
+    input, button { padding: 8px; margin: 5px 0; }
+    input[type="text"] { width: 300px; }
+    .login-form { margin-bottom: 15px; padding: 10px; background: #e8f4f8; border-radius: 5px; }
+    .reminder-form { margin-bottom: 15px; padding: 10px; background: #fff3e0; border-radius: 5px; }
+    .reminder-item { background: #ffe0b2; padding: 8px; margin: 5px 0; border-radius: 4px; border-left: 3px solid #ff9800; }
+  </style>
+</head>
+<body>
+  <h1>WebSocket 测试</h1>
+  
+  <div class="login-form">
+    <h3>1. 登录获取 Token</h3>
+    <input type="text" id="username" placeholder="用户名" value="admin">
+    <input type="password" id="password" placeholder="密码" value="password">
+    <button onclick="login()">登录</button>
+    <div id="tokenDisplay"></div>
+  </div>
+
+  <div>
+    <h3>2. WebSocket 状态</h3>
+    <div id="status">状态: 未连接</div>
+  </div>
+
+  <div class="reminder-form">
+    <h3>提醒测试（测试定时任务推送）</h3>
+    <div>
+      <input type="text" id="reminderMessage" placeholder="提醒内容，如：出门提醒" value="测试提醒">
+      <select id="reminderDelay">
+        <option value="1">1分钟后</option>
+        <option value="2">2分钟后</option>
+        <option value="3" selected>3分钟后</option>
+        <option value="5">5分钟后</option>
+        <option value="10">10分钟后</option>
+      </select>
+      <button onclick="sendReminder()">发送提醒请求</button>
+    </div>
+    <div style="font-size: 12px; color: #666; margin-top: 5px;">
+      说明：发送后 agent 会创建定时任务，任务触发时会通过 WebSocket 推送消息到此处
+    </div>
+  </div>
+
+  <h3>3. 消息</h3>
+  <div id="messages"></div>
+
+  <div>
+    <input type="text" id="messageInput" placeholder="输入消息" value="你好">
+    <button onclick="sendMessage()">发送</button>
+  </div>
+
+  <script>
+    let ws = null;
+    let currentToken = null;
+    const messagesDiv = document.getElementById('messages');
+    const statusDiv = document.getElementById('status');
+
+    function log(msg, type = 'info') {
+      const div = document.createElement('div');
+      div.className = type;
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    async function login() {
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+      
+      try {
+        const res = await fetch('http://localhost:3000/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        
+        if (data.token) {
+          currentToken = data.token;
+          document.getElementById('tokenDisplay').innerHTML = 
+            `<span style="color:green">Token: ${currentToken.substring(0, 50)}...</span>`;
+          connect();
+        } else {
+          log('登录失败: ' + JSON.stringify(data), 'error');
+        }
+      } catch (e) {
+        log('登录错误: ' + e.message, 'error');
+      }
+    }
+
+    function connect() {
+      if (!currentToken) {
+        log('请先登录获取 Token', 'error');
+        return;
+      }
+
+      if (ws) {
+        ws.close();
+      }
+
+      const wsUrl = `ws://localhost:3456/h5-chat/ws?token=${currentToken}`;
+      log(`连接: ${wsUrl}`);
+      
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        log('WebSocket 已连接', 'sent');
+        statusDiv.textContent = '状态: 已连接';
+        
+        // 发送认证请求
+        const authMsg = {
+          type: 'req',
+          id: 'auth-001',
+          method: 'h5.auth',
+          params: {
+            token: currentToken,
+            clientVersion: '1.0.0',
+            platform: 'mobile-web'
+          }
+        };
+        log(`发送认证: ${JSON.stringify(authMsg)}`, 'sent');
+        ws.send(JSON.stringify(authMsg));
+      };
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        log(`收到: ${JSON.stringify(data)}`, 'received');
+        
+        // 检查认证结果
+        if (data.type === 'res' && data.id === 'auth-001') {
+          if (data.ok) {
+            log('认证成功!', 'sent');
+            log('sessionKey: ' + data.payload.sessionKey, 'sent');
+          } else {
+            log('认证失败: ' + data.error.message, 'error');
+          }
+        }
+        
+        // 检查 chat 事件
+        if (data.type === 'event' && data.event === 'chat') {
+          const payload = data.payload;
+          log('完整 chat payload: ' + JSON.stringify(payload, null, 2), 'received');
+          
+          // 检查是否是定时任务推送的提醒（runId 以 outbound- 开头）
+          if (payload.runId && payload.runId.startsWith('outbound-')) {
+            log('🔔 收到定时提醒推送！', 'received');
+            const content = payload.message?.content?.[0]?.text || '';
+            log(`提醒内容: ${content.substring(0, 100)}...`, 'received');
+          }
+        }
+      };
+
+      ws.onerror = (error) => {
+        log('WebSocket 错误', 'error');
+      };
+
+      ws.onclose = (event) => {
+        log(`WebSocket 关闭: code=${event.code}, reason=${event.reason}`, 'error');
+        statusDiv.textContent = '状态: 已关闭';
+      };
+    }
+
+    function sendMessage() {
+      const input = document.getElementById('messageInput');
+      const content = input.value;
+      
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        log('WebSocket 未连接', 'error');
+        return;
+      }
+
+      const message = {
+        type: 'req',
+        id: `msg-${Date.now()}`,
+        method: 'h5.message.send',
+        params: {
+          message: content
+        }
+      };
+      
+      log(`发送: ${JSON.stringify(message)}`, 'sent');
+      ws.send(JSON.stringify(message));
+    }
+
+    function sendReminder() {
+      const messageInput = document.getElementById('reminderMessage');
+      const delaySelect = document.getElementById('reminderDelay');
+      
+      const reminderContent = messageInput.value;
+      const delayMinutes = delaySelect.value;
+      
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        log('WebSocket 未连接，请先登录', 'error');
+        return;
+      }
+
+      // 构建让 agent 创建定时任务的消息
+      const agentMessage = `${reminderContent}，设置在 ${delayMinutes} 分钟后提醒我`;
+      
+      const message = {
+        type: 'req',
+        id: `reminder-${Date.now()}`,
+        method: 'h5.message.send',
+        params: {
+          message: agentMessage
+        }
+      };
+      
+      log(`发送提醒请求: ${JSON.stringify(message)}`, 'sent');
+      log(`等待 ${delayMinutes} 分钟后接收提醒推送...`, 'info');
+      ws.send(JSON.stringify(message));
+    }
+
+    document.getElementById('messageInput').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') sendMessage();
+    });
+  </script>
+</body>
+</html>

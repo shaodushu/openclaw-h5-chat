@@ -1,0 +1,167 @@
+{
+  "id": "h5-chat",
+  "name": "H5 Chat",
+  "version": "1.0.0",
+  "description": "WebSocket-based H5 chat channel for OpenClaw with JWT authentication and rich media support",
+  "author": "",
+  "license": "MIT",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "wsPort": {
+        "type": "number",
+        "description": "WebSocket server port (default 3456)",
+        "default": 3456
+      },
+      "wsPath": {
+        "type": "string",
+        "description": "WebSocket endpoint path",
+        "default": "/h5-chat/ws"
+      },
+      "jwt": {
+        "type": "object",
+        "description": "JWT verification configuration",
+        "properties": {
+          "publicKey": {
+            "type": "string",
+            "description": "Public key for RS256 verification (PEM format)"
+          },
+          "jwksUrl": {
+            "type": "string",
+            "description": "JWKS endpoint URL"
+          },
+          "secret": {
+            "type": "string",
+            "description": "Shared secret for HS256 verification"
+          },
+          "issuer": {
+            "type": "string",
+            "description": "Expected JWT issuer"
+          },
+          "audience": {
+            "type": "string",
+            "description": "Expected JWT audience"
+          },
+          "algorithms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["RS256", "RS384", "RS512", "HS256", "HS384", "HS512"]
+            },
+            "default": ["RS256", "HS256"]
+          }
+        }
+      },
+      "allowedOrigins": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Allowed CORS origins",
+        "default": ["*"]
+      },
+      "features": {
+        "type": "object",
+        "properties": {
+          "enableVoice": {
+            "type": "boolean",
+            "default": true
+          },
+          "enableVideo": {
+            "type": "boolean",
+            "default": true
+          },
+          "enableFileUpload": {
+            "type": "boolean",
+            "default": true
+          },
+          "enableMarkdown": {
+            "type": "boolean",
+            "default": true
+          },
+          "enableCodeHighlight": {
+            "type": "boolean",
+            "default": true
+          },
+          "enableToolDisplay": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "fileUpload": {
+        "type": "object",
+        "properties": {
+          "maxFileSize": {
+            "type": "number",
+            "default": 10485760
+          },
+          "allowedTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": ["image/*", "audio/*", "video/*", "text/*", "application/pdf"]
+          },
+          "storagePath": {
+            "type": "string",
+            "default": "./uploads/h5-chat"
+          }
+        }
+      },
+      "rateLimit": {
+        "type": "object",
+        "properties": {
+          "messagesPerMinute": {
+            "type": "number",
+            "default": 60
+          },
+          "connectionsPerIP": {
+            "type": "number",
+            "default": 10
+          },
+          "uploadsPerHour": {
+            "type": "number",
+            "default": 50
+          }
+        }
+      },
+      "session": {
+        "type": "object",
+        "properties": {
+          "maxHistoryMessages": {
+            "type": "number",
+            "default": 1000
+          },
+          "historyExpiryDays": {
+            "type": "number",
+            "default": 30
+          },
+          "idleTimeoutMinutes": {
+            "type": "number",
+            "default": 30
+          }
+        }
+      }
+    }
+  },
+  "uiHints": {
+    "wsPort": {
+      "label": "WebSocket Port",
+      "placeholder": "0 (use Gateway port)"
+    },
+    "wsPath": {
+      "label": "WebSocket Path",
+      "placeholder": "/h5-chat/ws"
+    },
+    "jwt.secret": {
+      "label": "JWT Secret",
+      "sensitive": true
+    },
+    "jwt.publicKey": {
+      "label": "JWT Public Key",
+      "sensitive": true
+    }
+  }
+}

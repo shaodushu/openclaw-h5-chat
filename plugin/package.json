@@ -1,0 +1,52 @@
+{
+  "name": "@openclaw/h5-chat",
+  "version": "1.0.0",
+  "description": "OpenClaw H5 Chat Channel Plugin - A WebSocket-based chat channel for mobile H5 clients",
+  "type": "module",
+  "main": "index.ts",
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "channel": {
+      "id": "h5-chat",
+      "label": "H5 Chat",
+      "selectionLabel": "H5 Chat",
+      "docsPath": "/channels/h5-chat",
+      "docsLabel": "h5-chat",
+      "blurb": "WebSocket-based H5 chat channel for mobile clients",
+      "order": 50,
+      "quickstartAllowFrom": true
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint src/**/*.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "openclaw",
+    "plugin",
+    "channel",
+    "h5",
+    "chat",
+    "websocket"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "zod": "^3.23.8",
+    "jsonwebtoken": "^9.0.2",
+    "jose": "^5.9.6",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "@types/jsonwebtoken": "^9.0.7",
+    "typescript": "^5.7.0"
+  },
+  "peerDependencies": {
+    "openclaw": ">=0.1.0"
+  }
+}
